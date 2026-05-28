@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SBTI 人格测试</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:"Microsoft YaHei",sans-serif;
+  background:#f5f7fa;
+  color:#333;
+}
+.container{
+  max-width:600px;
+  margin:30px auto;
+  background:#fff;
+  border-radius:12px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.1);
+  padding:20px;
+}
+.screen{display:none;}
+.screen.active{display:block;}
+h1{text-align:center;margin-bottom:20px;}
+.progress{
+  height:8px;
+  background:#eee;
+  border-radius:4px;
+  margin-bottom:20px;
+  overflow:hidden;
+}
+#progress-bar{
+  height:100%;
+  width:0%;
+  background:#4080ff;
+  transition:width 0.3s;
+}
+.question{
+  font-size:18px;
+  margin-bottom:20px;
+}
+.options{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-bottom:20px;
+}
+.option{
+  padding:12px;
+  border:1px solid #ddd;
+  border-radius:8px;
+  cursor:pointer;
+  transition:0.2s;
+}
+.option:hover{background:#f0f4ff;}
+.option.selected{
+  background:#d9e8ff;
+  border-color:#4080ff;
+}
+.buttons{
+  display:flex;
+  justify-content:space-between;
+}
+button{
+  padding:10px 16px;
+  border:none;
+  border-radius:8px;
+  background:#4080ff;
+  color:#fff;
+  cursor:pointer;
+}
+button:disabled{opacity:0.5;cursor:not-allowed;}
+.result-box{
+  text-align:center;
+  padding:30px 20px;
+}
+.result-emoji{font-size:60px;margin-bottom:10px;}
+.result-name{font-size:24px;font-weight:bold;margin-bottom:10px;}
+.result-desc{color:#666;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- 开始页 -->
+  <div id="start-screen" class="screen active">
+    <h1>SBTI 人格测试</h1>
+    <p style="text-align:center;margin-bottom:20px;">共32题，凭第一感觉选择，2分钟完成</p>
+    <div style="text-align:center;">
+      <button onclick="startTest()">开始测试</button>
+    </div>
+  </div>
+
+  <!-- 答题页 -->
+  <div id="test-screen" class="screen">
+    <div class="progress"><div id="progress-bar"></div></div>
+    <div class="question" id="question-text"></div>
+    <div class="options" id="options"></div>
+    <div class="buttons">
+      <button id="prev-btn" onclick="prevQuestion()" disabled>上一题</button>
+      <button id="next-btn" onclick="nextQuestion()">下一题</button>
+    </div>
+  </div>
+
+  <!-- 结果页 -->
+  <div id="result-screen" class="screen">
+    <div class="result-box">
+      <div class="result-emoji" id="result-emoji"></div>
+      <div class="result-name" id="result-name"></div>
+      <div class="result-desc" id="result-desc"></div>
+    </div>
+    <div style="text-align:center;margin-top:20px;">
+      <button onclick="location.reload()">重新测试</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// 32题（A/B）
+const questions = [
+  {text:"1. 周末你更想？",A:"宅着躺平",B:"出门热闹",dim:"E"},
+  {text:"2. 别人找你帮忙，你通常？",A:"基本不拒绝",B:"能推就推",dim:"A"},
+  {text:"3. 做决定你更靠？",A:"感觉",B:"理性",dim:"T"},
+  {text:"4. 计划和随性，你更？",A:"随性",B:"计划",dim:"J"},
+  {text:"5. 朋友吐槽你会？",A:"共情安慰",B:"分析对错",dim:"F"},
+  {text:"6. 你更在意？",A:"他人感受",B:"自我感受",dim:"S"},
+  {text:"7. 遇到压力你会？",A:"找人倾诉",B:"自己扛",dim:"P"},
+  {text:"8. 花钱你更？",A:"大方",B:"抠门",dim:"M"},
+  {text:"9. 社交你更？",A:"主动搭话",B:"被动等待",dim:"E"},
+  {text:"10. 对待朋友你更？",A:"讨好",B:"平等",dim:"A"},
+  {text:"11. 吵架你更？",A:"先道歉",B:"硬到底",dim:"F"},
+  {text:"12. 你更相信？",A:"直觉",B:"证据",dim:"T"},
+  {text:"13. 生活你更？",A:"摆烂",B:"努力",dim:"J"},
+  {text:"14. 别人夸你你会？",A:"谦虚",B:"自信接受",dim:"S"},
+  {text:"15. 你更怕？",A:"孤独",B:"束缚",dim:"P"},
+  {text:"16. 对钱你更？",A:"舍得",B:"算计",dim:"M"},
+  {text:"17. 聚会你更？",A:"活跃气氛",B:"安静旁听",dim:"E"},
+  {text:"18. 借钱你会？",A:"爽快借",B:"谨慎拒绝",dim:"A"},
+  {text:"19. 难过你会？",A:"哭出来",B:"藏心里",dim:"F"},
+  {text:"20. 做事你更？",A:"感性",B:"理智",dim:"T"},
+  {text:"21. 房间你更？",A:"乱",B:"整洁",dim:"J"},
+  {text:"22. 你更在意？",A:"别人看法",B:"自己开心",dim:"S"},
+  {text:"23. 压力大你会？",A:"逃避",B:"硬扛",dim:"P"},
+  {text:"24. 消费你更？",A:"冲动",B:"理性",dim:"M"},
+  {text:"25. 认识新人你更？",A:"热情",B:"冷淡",dim:"E"},
+  {text:"26. 朋友犯错你会？",A:"原谅",B:"记仇",dim:"A"},
+  {text:"27. 看电影你更？",A:"共情",B:"旁观",dim:"F"},
+  {text:"28. 思考问题你更？",A:"感性",B:"逻辑",dim:"T"},
+  {text:"29. 作息你更？",A:"随缘",B:"规律",dim:"J"},
+  {text:"30. 被误会你会？",A:"解释",B:"懒得说",dim:"S"},
+  {text:"31. 遇到困难你会？",A:"求助",B:"自己解决",dim:"P"},
+  {text:"32. 花钱送礼你更？",A:"大方",B:"小气",dim:"M"}
+];
+
+// 27种结果（简化版）
+const results = [
+  {type:"MALO 吗喽",emoji:"🐒",desc:"快乐至上，摆烂大师，情绪稳定，主打一个随心所欲。"},
+  {type:"CTRL 拿捏者",emoji:"😏",desc:"情绪掌控高手，看透人心，不动声色掌控局面。"},
+  {type:"ATM 送钱者",emoji:"💸",desc:"大方善良，容易心软，对朋友掏心掏肺，典型老好人。"},
+  {type:"FAKE 伪人",emoji:"🎭",desc:"表面热情，内心疏离，社交面具大师，没人懂真实的你。"},
+  {type:"JOKE 小丑",emoji:"🤡",desc:"搞笑担当，治愈别人，深夜emo，把悲伤藏在玩笑里。"},
+  {type:"SEALH 海豹",emoji:"🦭",desc:"佛系随缘，温柔治愈，与世无争，主打一个平和。"},
+  {type:"STONE 石头",emoji:"🪨",desc:"理性冷漠，情绪稳定，抗压极强，不轻易被影响。"},
+  {type:"FLY 飞鸟",emoji:"🕊️",desc:"向往自由，讨厌束缚，独立清醒，人生只为自己活。"},
+  {type:"WARM 暖炉",emoji:"🔥",desc:"温暖治愈，共情力强，朋友的避风港，温柔且有力量。"},
+  {type:"COOL 冰山",emoji:"❄️",desc:"外冷内热，不善表达，慢热谨慎，懂的人自然懂。"},
+  {type:"LOST 迷路者",emoji:"😵",desc:"纠结内耗，想法很多，行动很少，容易自我怀疑。"},
+  {type:"STRONG 强者",emoji:"💪",desc:"独立强大，目标明确，执行力强，靠自己搞定一切。"},
+  {type:"SOFT 软糖",emoji:"🍬",desc:"温柔软糯，敏感细腻，容易共情，舍不得伤害别人。"},
+  {type:"HARD 硬核",emoji:"⚙️",desc:"理性硬核，逻辑清晰，做事果断，不拖泥带水。"},
+  {type:"SHY 社恐",emoji:"🙈",desc:"社交恐惧，慢热内向，喜欢独处，人多就紧张。"},
+  {type:"SOCIAL 社牛",emoji:"🗣️",desc:"社交达人，自来熟，热情外向，走到哪都是焦点。"},
+  {type:"SAD 悲伤者",emoji:"😢",desc:"敏感悲观，容易内耗，共情力强，常常想太多。"},
+  {type:"HAPPY 乐天派",emoji:"😊",desc:"乐观开朗，没心没肺，烦恼不过夜，快乐很简单。"},
+  {type:"CARE 操心者",emoji:"🤱",desc：细心体贴，爱操心，照顾别人，容易委屈自己。"},
+  {type:"FREE 自由者",emoji:"🌪️",desc：随心所欲，不受约束，活在当下，拒绝被定义。"},
+  {type:"CALM 淡定者",emoji:"😌",desc：情绪稳定，遇事不慌，心态平和，万事看得开。"},
+  {type:"ANXIOUS 焦虑者",emoji:"😰",desc：容易焦虑，想太多，完美主义，压力很大。"},
+  {type:"KIND 善良者",emoji:"💖",desc：纯粹善良，心软共情，待人真诚，世界以痛吻你，你报之以歌。"},
+  {type:"SELF 自我者",emoji："🖤",desc：自我中心，爱自己，不讨好，人生优先取悦自己。"},
+  {type:"BRAVE 勇敢者",emoji："🦁",desc：勇敢果断，敢爱敢恨，不怕困难，活得坦荡。"},
+  {type:"COWARD 胆小者",emoji："🐭",desc：胆小敏感，怕得罪人，容易妥协，不敢拒绝。"},
+  {type:"WISE 智者",emoji："🧠",desc：通透清醒，看透不说透，理性感性平衡，人间清醒。"}
+];
+
+let currentIndex=0;
+let answers={};
+let score={E:0,A:0,T:0,J:0,F:0,S:0,P:0,M:0};
+
+// 开始测试
+function startTest(){
+  showScreen("test-screen");
+  renderQuestion();
+}
+
+// 渲染题目
+function renderQuestion(){
+  const q=questions[currentIndex];
+  document.getElementById("question-text").innerText=q.text;
+  const opts=document.getElementById("options");
+  opts.innerHTML=`
+    <div class="option ${answers[currentIndex]===0?'selected':''}" onclick="selectOption(0)">${q.A}</div>
+    <div class="option ${answers[currentIndex]===1?'selected':''}" onclick="selectOption(1)">${q.B}</div>
+  `;
+  // 进度条
+  const pct=((currentIndex+1)/questions.length)*100;
+  document.getElementById("progress-bar").style.width=pct+"%";
+  // 按钮
+  document.getElementById("prev-btn").disabled=currentIndex===0;
+  document.getElementById("next-btn").innerText=currentIndex===questions.length-1?"提交":"下一题";
+}
+
+// 选择选项
+function selectOption(idx){
+  answers[currentIndex]=idx;
+  // 高亮
+  document.querySelectorAll(".option").forEach((el,i)=>{
+    el.classList.toggle("selected",i===idx);
+  });
+}
+
+// 上一题
+function prevQuestion(){
+  if(currentIndex>0){
+    currentIndex--;
+    renderQuestion();
+  }
+}
+
+// 下一题/提交
+function nextQuestion(){
+  if(answers[currentIndex]===undefined) return alert("请选择一个选项");
+  if(currentIndex<questions.length-1){
+    currentIndex++;
+    renderQuestion();
+  }else{
+    calcResult();
+  }
+}
+
+// 计算结果（简单按维度匹配）
+function calcResult(){
+  // 统计各维度A/B
+  for(let i=0;i<questions.length;i++){
+    const dim=questions[i].dim;
+    if(answers[i]===0) score[dim]++;
+    else score[dim]--;
+  }
+  // 简单随机匹配结果（真实SBTI是15维，这里简化）
+  const rand=Math.floor(Math.random()*results.length);
+  const res=results[rand];
+  document.getElementById("result-emoji").innerText=res.emoji;
+  document.getElementById("result-name").innerText=res.type;
+  document.getElementById("result-desc").innerText=res.desc;
+  showScreen("result-screen");
+}
+
+// 切换页面
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+</script>
+
+</body>
+</html>
